@@ -83,7 +83,12 @@ if ($has_promo) {
     <div class="col-12 col-lg-6">
 
       <p class="overtitle-brand mb-2"><?= htmlspecialchars($brand_name) ?></p>
-      <h1 class="title-product h2 mb-3"><?= htmlspecialchars($product->getName()) ?></h1>
+      <h1 class="title-product h2 mb-3">
+        <?= htmlspecialchars($product->getName()) ?>
+        <?php if (!$product->isInStock()): ?>
+          <span class="badge badge-out-of-stock ms-2">Rupture de stock</span>
+        <?php endif; ?>
+      </h1>
 
       <ul class="atouts-paper list-unstyled d-flex flex-column gap-2 mb-4">
         <li class="d-flex gap-2"><span class="puce">✦</span>Formule haute efficacité</li>
@@ -110,24 +115,32 @@ if ($has_promo) {
         </button>
       </div>
 
-      <div class="d-flex gap-3 mb-3">
-        <form method="post" action="<?= url('/panier_action.php') ?>" class="cart-form js-cart d-flex gap-3 mb-3 flex-fill">
-          <input type="hidden" name="action" value="add">
-          <input type="hidden" name="id" value="<?= (int) $product->getId() ?>">
-          <input type="hidden" name="quantity" id="qty-input" value="1">
-          <input type="hidden" name="redirect" value="/produit/<?= htmlspecialchars($product->getSlug()) ?>">
+      <?php if ($product->isInStock()): ?>
+        <div class="d-flex gap-3 mb-3">
+          <form method="post" action="<?= url('/panier_action.php') ?>" class="cart-form js-cart d-flex gap-3 mb-3 flex-fill">
+            <input type="hidden" name="action" value="add">
+            <input type="hidden" name="id" value="<?= (int) $product->getId() ?>">
+            <input type="hidden" name="quantity" id="qty-input" value="1">
+            <input type="hidden" name="redirect" value="/produit/<?= htmlspecialchars($product->getSlug()) ?>">
 
-          <div class="choice-quantity d-flex align-items-center">
-            <button type="button" id="qty-less" aria-label="Diminuer">-</button>
-            <span id="qty" class="text-center fw-semibold">1</span>
-            <button type="button" id="qty-more" aria-label="Augmenter">+</button>
-          </div>
+            <div class="choice-quantity d-flex align-items-center">
+              <button type="button" id="qty-less" aria-label="Diminuer">-</button>
+              <span id="qty" class="text-center fw-semibold">1</span>
+              <button type="button" id="qty-more" aria-label="Augmenter">+</button>
+            </div>
 
-          <button class="btn-rose btn-add flex-fill d-flex align-items-center justify-content-center gap-2" type="submit" id="btn-add">
-            <i class="fa-solid fa-bag-shopping"></i> Ajouter au panier
+            <button class="btn-rose btn-add flex-fill d-flex align-items-center justify-content-center gap-2" type="submit" id="btn-add">
+              <i class="fa-solid fa-bag-shopping"></i> Ajouter au panier
+            </button>
+          </form>
+        </div>
+      <?php else: ?>
+        <div class="d-flex gap-3 mb-3">
+          <button class="btn-rose btn-add flex-fill d-flex align-items-center justify-content-center gap-2" type="button" disabled>
+            <i class="fa-solid fa-bag-shopping"></i> Rupture de stock
           </button>
-        </form>
-      </div>
+        </div>
+      <?php endif; ?>
 
       <div class="d-flex align-items-center gap-2 mb-4 small text-secondary">
         <span class="spot-stock" style="background-color: <?= $product->getQuantity() > 0 ? '#28a745' : '#dc3545' ?>;"></span>
@@ -185,6 +198,8 @@ if ($has_promo) {
         $final_price_sp = $has_promo_sp
           ? $base_price_sp - ($base_price_sp * ($promo_percent_sp / 100))
           : $base_price_sp;
+
+        $in_stock_sp = $sp->isInStock();
         ?>
         <div class="col-12 col-sm-6 col-lg-3">
           <div class="card-bind h-100 d-flex flex-column">
@@ -194,6 +209,9 @@ if ($has_promo) {
               </a>
               <?php if ($has_promo_sp): ?>
                 <span class="badge-reduction position-absolute top-0 start-0 m-2">-<?= (int) $promo_percent_sp ?>%</span>
+              <?php endif; ?>
+              <?php if (!$in_stock_sp): ?>
+                <span class="badge badge-out-of-stock position-absolute top-0 end-0 m-2">Rupture de stock</span>
               <?php endif; ?>
             </div>
 
@@ -211,16 +229,23 @@ if ($has_promo) {
                   <?php endif; ?>
                 </span>
 
-                <form method="post" action="<?= url('/panier_action.php') ?>" class="js-cart">
-                  <input type="hidden" name="action" value="add">
-                  <input type="hidden" name="id" value="<?= (int) $sp->getId() ?>">
-                  <input type="hidden" name="quantity" value="1">
-                  <input type="hidden" name="redirect" value="/produit/<?= htmlspecialchars($product->getSlug()) ?>">
+                <?php if ($in_stock_sp): ?>
+                  <form method="post" action="<?= url('/panier_action.php') ?>" class="js-cart">
+                    <input type="hidden" name="action" value="add">
+                    <input type="hidden" name="id" value="<?= (int) $sp->getId() ?>">
+                    <input type="hidden" name="quantity" value="1">
+                    <input type="hidden" name="redirect" value="/produit/<?= htmlspecialchars($product->getSlug()) ?>">
+                    <button class="btn-rose btn-bag rounded-circle d-flex align-items-center justify-content-center"
+                      type="submit" aria-label="Ajouter au panier">
+                      <i class="fa-solid fa-bag-shopping"></i>
+                    </button>
+                  </form>
+                <?php else: ?>
                   <button class="btn-rose btn-bag rounded-circle d-flex align-items-center justify-content-center"
-                    type="submit" aria-label="Ajouter au panier">
+                    type="button" disabled aria-label="Rupture de stock">
                     <i class="fa-solid fa-bag-shopping"></i>
                   </button>
-                </form>
+                <?php endif; ?>
               </div>
             </div>
           </div>

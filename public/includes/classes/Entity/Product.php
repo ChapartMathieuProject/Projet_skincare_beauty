@@ -57,6 +57,15 @@ class Product
     public function getBrandId(): int        { return $this->brandId; }
     public function getCompanyId(): int      { return $this->companyId; }
 
+    /**
+     * Règle centrale de disponibilité : un produit est en stock si sa quantité
+     * est strictement positive (0 ou négatif = rupture de stock).
+     */
+    public function isInStock(): bool
+    {
+        return $this->quantity > 0;
+    }
+
     public function getSellPrice(): float
     {
         return round($this->buyPrice * (1 + $this->margin / 100), 2);

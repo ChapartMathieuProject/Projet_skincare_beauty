@@ -237,6 +237,10 @@
   background-color: #dc3545;
 }
 
+.badge-out-of-stock {
+  background-color: #6c757d;
+}
+
 .brand {
   font-size: .75rem;
   color: #6c757d;

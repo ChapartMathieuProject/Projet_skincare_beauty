@@ -47,4 +47,34 @@ class PaymentValidationTest extends TestCase
         $this->assertFalse(is_card_expiry_valid('1/27', $this->today));
         $this->assertFalse(is_card_expiry_valid('', $this->today));
     }
+
+    /**
+     * Pour trois dates fixes, le motif HTML accepte exactement les 240 valeurs
+     * 01/20 → 12/39 que is_card_expiry_valid accepte (refus serveur et refus
+     * navigateur doivent dire la même chose).
+     */
+    public function testMotifHtmlAccepteExactementLesCartesNonExpirees(): void
+    {
+        $dates = [
+            new DateTimeImmutable('2026-01-15 12:00:00', new DateTimeZone('Europe/Paris')),
+            new DateTimeImmutable('2026-12-15 12:00:00', new DateTimeZone('Europe/Paris')),
+            new DateTimeImmutable('2039-06-15 12:00:00', new DateTimeZone('Europe/Paris')),
+        ];
+
+        foreach ($dates as $today) {
+            $pattern = card_expiry_html_pattern($today);
+            $regex   = '~^(?:' . $pattern . ')$~';
+
+            for ($year = 20; $year <= 39; $year++) {
+                for ($month = 1; $month <= 12; $month++) {
+                    $value = sprintf('%02d/%02d', $month, $year);
+                    $this->assertSame(
+                        is_card_expiry_valid($value, $today),
+                        preg_match($regex, $value) === 1,
+                        sprintf('%s / %s / %s', $today->format('Y-m-d'), $value, $pattern)
+                    );
+                }
+            }
+        }
+    }
 }

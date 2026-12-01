@@ -135,6 +135,23 @@ class ProductDAO extends DAO
     }
 
     /**
+     * Met un produit en rupture de stock (quantité à 0), sans le supprimer ni le désactiver.
+     * Renvoie false si le produit est introuvable ; sinon true.
+     * La recherche préalable avec find() évite de dépendre du nombre de lignes modifiées
+     * renvoyé par MySQL.
+     */
+    public function markOutOfStock(int $id): bool
+    {
+        if ($this->find($id) === null) {
+            return false;
+        }
+
+        $this->pdo->prepare("UPDATE products SET product_quantity = 0 WHERE product_id = :id")
+            ->execute([':id' => $id]);
+        return true;
+    }
+
+    /**
      * Supprime un produit jamais commandé, sinon le désactive (product_is_status = 0)
      * pour garder l'historique des commandes et factures intact.
      * Les chemins d'images renvoyés ne concernent que la suppression physique : l'appelant

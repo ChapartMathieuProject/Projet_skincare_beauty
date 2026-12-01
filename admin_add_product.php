@@ -31,6 +31,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($brand_id <= 0)                     $errors[] = "Choisis une marque.";
     if ($type_id <= 0)                      $errors[] = "Choisis une catégorie.";
     if (!is_numeric($buy_price))            $errors[] = "Le prix d'achat est invalide.";
+    if ($quantity < 0)                      $errors[] = "Le stock ne peut pas être négatif (0 = rupture de stock).";
 
     $valid_images = [];
 
@@ -345,6 +346,7 @@ function e($v)
                     <label class="form-label-admin" for="stock">Stock</label>
                     <input class="input-admin" type="number" id="stock" name="stock"
                         value="<?= e($p['product_quantity']) ?>" min="0">
+                    <span class="form-hint">0 = rupture : produit visible, non commandable.</span>
                 </div>
                 <div class="col-12 col-md-3">
                     <label class="form-label-admin" for="alerte">Seuil d'alerte</label>
@@ -364,7 +366,7 @@ function e($v)
             <div class="toggle-row">
                 <span class="label">
                     Produit actif
-                    <span class="muted">(visible sur la boutique)</span>
+                    <span class="muted">décocher retire le produit de la boutique</span>
                 </span>
                 <label class="switch">
                     <input type="checkbox" name="actif" value="1"

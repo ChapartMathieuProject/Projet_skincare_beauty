@@ -261,4 +261,43 @@ class ProductDAOTest extends TestCase
         $this->assertSame('UPDATE products SET product_is_status = 0 WHERE product_id = :id', end($sqlLog));
     }
 
+    // --- markOutOfStock() ---
+
+    public function testMarkOutOfStockPasseLaQuantiteAZero(): void
+    {
+        $sqlLog = [];
+        $this->pdo->method('prepare')->willReturnCallback(function (string $sql) use (&$sqlLog) {
+            $sqlLog[] = preg_replace('/\s+/', ' ', trim($sql));
+            $stmt = $this->createMock(PDOStatement::class);
+            $stmt->method('execute')->willReturn(true);
+            $stmt->method('fetch')->willReturn([
+                'product_id' => 2, 'product_name' => 'Crème', 'product_quantity' => 12,
+            ]);
+            return $stmt;
+        });
+
+        $this->assertTrue($this->dao->markOutOfStock(2));
+        $this->assertContains(
+            'UPDATE products SET product_quantity = 0 WHERE product_id = :id',
+            $sqlLog,
+            'Le produit est passé à 0 sans être supprimé ni désactivé'
+        );
+    }
+
+    public function testMarkOutOfStockIntrouvableRenvoieFalse(): void
+    {
+        $sqlLog = [];
+        $this->pdo->method('prepare')->willReturnCallback(function (string $sql) use (&$sqlLog) {
+            $sqlLog[] = preg_replace('/\s+/', ' ', trim($sql));
+            $stmt = $this->createMock(PDOStatement::class);
+            $stmt->method('execute')->willReturn(true);
+            $stmt->method('fetch')->willReturn(false);
+            return $stmt;
+        });
+
+        $this->assertFalse($this->dao->markOutOfStock(999));
+        $this->assertCount(1, $sqlLog, 'Aucune écriture après la vérification d\'existence');
+        $this->assertStringStartsWith('SELECT', $sqlLog[0]);
+    }
+
 }

@@ -22,3 +22,52 @@ function is_card_expiry_valid(string $mmYy, DateTimeImmutable $today): bool
     }
     return $expiryMonth >= $currentMonth;
 }
+
+/**
+ * Construit le motif HTML `pattern` du champ MM/AA : le navigateur refuse une carte
+ * expirée avant l'envoi, sans JavaScript.
+ *
+ * Le motif est calculé pour le mois courant et la plage d'années acceptée par le
+ * formulaire (20-39). Il accepte exactement les valeurs que is_card_expiry_valid
+ * accepte sur cette plage, et ne contient aucun antislash (les navigateurs récents
+ * compilent `pattern` avec le drapeau `v`, plus strict).
+ */
+function card_expiry_html_pattern(DateTimeImmutable $today): string
+{
+    $month = (int) $today->format('n');
+    $year2 = (int) $today->format('y');
+
+    $months = static function (int $from, int $to): string {
+        $list = [];
+        for ($m = $from; $m <= $to; $m++) {
+            $list[] = str_pad((string) $m, 2, '0', STR_PAD_LEFT);
+        }
+        return '(?:' . implode('|', $list) . ')';
+    };
+
+    $years = static function (int $from, int $to): string {
+        $list = [];
+        for ($y = $from; $y <= $to; $y++) {
+            $list[] = str_pad((string) $y, 2, '0', STR_PAD_LEFT);
+        }
+        return '(?:' . implode('|', $list) . ')';
+    };
+
+    $parts = [];
+
+    if ($year2 >= 20 && $year2 <= 39) {
+        $parts[] = $months($month, 12) . '/' . str_pad((string) $year2, 2, '0', STR_PAD_LEFT);
+    }
+
+    $futureFrom = max($year2 + 1, 20);
+    if ($futureFrom <= 39) {
+        $parts[] = $months(1, 12) . '/' . $years($futureFrom, 39);
+    }
+
+    if ($parts === []) {
+        // Aucune carte n'est plus acceptée (au-delà de la plage 20-39).
+        return '(?!x)x';
+    }
+
+    return implode('|', $parts);
+}

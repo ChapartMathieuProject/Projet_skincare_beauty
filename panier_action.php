@@ -62,6 +62,7 @@ function cart_payload(PDO $pdo): array
                 'quantity' => $qty,
                 'unit'     => round($unit, 2),
                 'subtotal' => round($sub, 2),
+                'in_stock' => $p->isInStock(),
                 'image'    => url('/' . ($pictures[$pid] ?? 'images/_C-E-Ferulic-30ml_SkinCeuticals.jpg')),
                 'url'      => url('/produit/' . $p->getSlug()),
             ];
@@ -196,10 +197,18 @@ switch ($action) {
             break;
         }
         $product = $productDAO->find($id);
-        if ($product !== null) {
-            $_SESSION['cart'][$id] = min($quantity, (int) $product->getQuantity());
-            $_SESSION['flash'] = "Quantité mise à jour.";
+        if ($product === null || !$product->isStatus()) {
+            $_SESSION['flash'] = "Produit indisponible.";
+            break;
         }
+        $stock = (int) $product->getQuantity();
+        if ($stock <= 0) {
+            // Refus explicite : on ne laisse plus la ligne passer à 0 et rester dans le panier.
+            $_SESSION['flash'] = "Produit en rupture de stock.";
+            break;
+        }
+        $_SESSION['cart'][$id] = min($quantity, $stock);
+        $_SESSION['flash'] = "Quantité mise à jour.";
         break;
 
     case 'remove':

@@ -56,6 +56,9 @@ $resolveImage = function (?string $path): string {
                   <img src="<?= htmlspecialchars($img_flash) ?>" alt="<?= htmlspecialchars($fp->getName()) ?>">
                 </a>
                 <span class="badge badge-flash position-absolute top-0 end-0 m-2">-<?= (int) $promotions[$fp->getId()] ?>%</span>
+                <?php if (!$fp->isInStock()): ?>
+                  <span class="badge badge-out-of-stock position-absolute top-0 start-0 m-2">Rupture de stock</span>
+                <?php endif; ?>
               </div>
             </div>
           <?php endforeach; ?>
@@ -102,6 +105,8 @@ $resolveImage = function (?string $path): string {
           $final_price = $has_promo
               ? $base_price - ($base_price * ($promo_percent / 100))
               : $base_price;
+
+          $in_stock = $p->isInStock();
         ?>
         <div class="product-col col-12 col-sm-6 col-lg-3"
              data-type="<?= htmlspecialchars($type_slug) ?>"
@@ -111,6 +116,9 @@ $resolveImage = function (?string $path): string {
               <img src="<?= htmlspecialchars($img) ?>" alt="<?= htmlspecialchars($p->getName()) ?>" class="card-img-top">
               <?php if ($has_promo): ?>
                 <span class="badge badge-promo position-absolute top-0 start-0 m-2">-<?= (int) $promo_percent ?>%</span>
+              <?php endif; ?>
+              <?php if (!$in_stock): ?>
+                <span class="badge badge-out-of-stock position-absolute top-0 end-0 m-2">Rupture de stock</span>
               <?php endif; ?>
             </div>
             <div class="card-body">
@@ -128,7 +136,8 @@ $resolveImage = function (?string $path): string {
                     <span class="ancient-price ms-2"><?= number_format($base_price, 2, ',', ' ') ?>€</span>
                   <?php endif; ?>
                 </div>
-                <button class="btn-bag position-relative" type="button" aria-label="Ajouter au panier">
+                <button class="btn-bag position-relative" type="button"
+                  <?= $in_stock ? 'aria-label="Ajouter au panier"' : 'aria-label="Rupture de stock" disabled' ?>>
                   <i class="fa-solid fa-bag-shopping"></i>
                 </button>
               </div>
