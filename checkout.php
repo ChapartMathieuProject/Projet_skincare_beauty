@@ -10,6 +10,8 @@ if (!isset($_SESSION['user_id'])) {
 
 require_once 'public/includes/db.php';
 require_once 'public/includes/Mailer.php';
+require_once 'public/includes/cart_availability.php';
+require_once 'public/includes/stock.php';
 
 
 const DELIVERY_COST = 4.90;
@@ -58,27 +60,43 @@ $paymentTypes = $pdo->query('SELECT * FROM payement_types')->fetchAll();
 $cartItems = [];
 $cartTotal = 0;
 $deliveryCost = DELIVERY_COST;
+$unavailableItems = [];
 
 if (!empty($_SESSION['cart'])) {
     $productStatement = $pdo->prepare(
-        'SELECT product_id, product_name, product_buy_price, product_margin FROM products WHERE product_id = :id'
+        'SELECT product_id, product_name, product_buy_price, product_margin, product_quantity, product_is_status
+         FROM products WHERE product_id = :id'
     );
     $promotionStatement = $pdo->prepare(
         'SELECT promotion_percent FROM promotions
          WHERE product_id = :id AND promotion_is_active = 1'
     );
 
+    $productRows = [];
     foreach ($_SESSION['cart'] as $productId => $quantity) {
         $productStatement->execute(['id' => $productId]);
         $product = $productStatement->fetch();
 
-        if ($product === false) {
+        if ($product !== false) {
+            $productRows[(int) $productId] = $product;
+        }
+    }
+
+    $unavailableItems = find_unavailable_cart_items($_SESSION['cart'], $productRows);
+    $unavailableIds   = array_column($unavailableItems, 'id');
+
+    foreach ($_SESSION['cart'] as $productId => $quantity) {
+        $quantity = (int) $quantity;
+        $pid      = (int) $productId;
+
+        if ($quantity <= 0 || !isset($productRows[$pid]) || in_array($pid, $unavailableIds, true)) {
             continue;
         }
 
+        $product = $productRows[$pid];
+
         $price = $product['product_buy_price'] * (1 + $product['product_margin'] / 100);
 
-       
         $promotionStatement->execute(['id' => $productId]);
         $promotion = $promotionStatement->fetch();
 
@@ -107,7 +125,16 @@ if ($tier !== null && $tier->isFreeShipping()) {
 $tierDiscount = $loyaltyService->computeTierDiscountAmount($tier, $cartTotal);
 
 
-$errorMessage = null;
+$unavailableMessage = null;
+if (!empty($unavailableItems)) {
+    $labels = [];
+    foreach ($unavailableItems as $item) {
+        $labels[] = $item['name'] . ' (' . $item['reason'] . ')';
+    }
+    $unavailableMessage = 'Retirez du panier : ' . implode(', ', $labels) . '.';
+}
+
+$errorMessage = $unavailableMessage;
 $voucherError = null;
 $action       = $_POST['action'] ?? 'place_order';
 
@@ -142,7 +169,7 @@ if (!empty($_SESSION['checkout_voucher_code'])) {
 
 $amountToPay = max(0.0, $amountAfterTierDiscount - $voucherDiscount);
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && $action === 'place_order' && !empty($cartItems)) {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && $action === 'place_order' && empty($unavailableItems) && !empty($cartItems)) {
     $deliveryTypeId = (int) $_POST['delivery_type_id'];
     $paymentTypeId  = (int) $_POST['payment_type_id'];
 
@@ -220,6 +247,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $action === 'place_order' && !empty
             ]);
         }
 
+        // Baisse du stock dans la même transaction : atomique et conditionnelle.
+        // Lève une exception (→ rollBack) si une ligne ne peut pas être débitée.
+        decrement_cart_stock($pdo, $cartItems);
+
        
         if ($appliedVoucher !== null) {
             $loyaltyService->useVoucherOnOrder($appliedVoucher, $orderId, $customerId);
@@ -267,7 +298,11 @@ require_once 'public/includes/header.php';
     <h1 class="h3 mb-4">Valider ma commande</h1>
 
     <?php if (empty($cartItems)): ?>
-        <div class="alert alert-info">Votre panier est vide.</div>
+        <?php if (!empty($unavailableItems)): ?>
+            <div class="alert alert-danger"><?= htmlspecialchars($unavailableMessage) ?></div>
+        <?php else: ?>
+            <div class="alert alert-info">Votre panier est vide.</div>
+        <?php endif; ?>
         <a href="index.php" class="btn-rose">Continuer mes achats</a>
 
     <?php else: ?>
@@ -398,7 +433,7 @@ require_once 'public/includes/header.php';
                         <span><?= number_format($amountToPay, 2, ',', ' ') ?> €</span>
                     </div>
 
-                    <button type="submit" class="btn-rose w-100">Valider ma commande</button>
+                    <button type="submit" class="btn-rose w-100" <?= empty($unavailableItems) ? '' : 'disabled' ?>>Valider ma commande</button>
                 </form>
             </div>
         </div>

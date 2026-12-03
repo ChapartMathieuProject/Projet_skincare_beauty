@@ -89,8 +89,13 @@ function renderCart(data) {
   }
 
   container.innerHTML = data.items
-    .map(
-      (item) => `
+    .map((item) => {
+      const outOfStock = item.in_stock === false;
+      const status = outOfStock
+        ? '<span class="badge badge-out-of-stock">Rupture de stock</span>'
+        : '';
+
+      return `
       <div class="d-flex align-items-center gap-3 border-bottom py-3"
            data-cart-row data-qty="${item.quantity}">
 
@@ -99,12 +104,13 @@ function renderCart(data) {
         <div class="flex-fill">
           <a href="${item.url}" class="text-decoration-none text-reset fw-semibold">${escapeHtml(item.name)}</a>
           <div class="small text-muted">${formatPrice(item.unit)} l'unité</div>
+          ${status}
         </div>
 
         <div class="choice-quantity d-flex align-items-center">
           <button type="button" data-cart-action="dec" data-id="${item.id}" aria-label="Diminuer">−</button>
           <span class="text-center fw-semibold px-2">${item.quantity}</span>
-          <button type="button" data-cart-action="inc" data-id="${item.id}" aria-label="Augmenter">+</button>
+          <button type="button" data-cart-action="inc" data-id="${item.id}" aria-label="Augmenter"${outOfStock ? ' disabled' : ''}>+</button>
         </div>
 
         <div class="fw-bold" style="min-width:80px;text-align:right;">${formatPrice(item.subtotal)}</div>
@@ -113,8 +119,8 @@ function renderCart(data) {
                 data-cart-action="remove" data-id="${item.id}" aria-label="Supprimer">
           <i class="fa-solid fa-trash"></i>
         </button>
-      </div>`
-    )
+      </div>`;
+    })
     .join("");
 }
 

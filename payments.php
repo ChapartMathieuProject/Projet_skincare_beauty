@@ -2,6 +2,11 @@
 // Accès réservé : on évite qu'un visiteur non connecté consulte des moyens de paiement.
 session_start();
 
+require_once 'public/includes/payment_validation.php';
+
+$today = new DateTimeImmutable('now', new DateTimeZone('Europe/Paris'));
+$expiryPattern = card_expiry_html_pattern($today);
+
 //if (!isset($_SESSION['user_id'])) {
    // header('Location: login.php');
    // exit;
@@ -62,6 +67,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         // Validation du format de la date d'expiration (MM/AA)
         elseif (!preg_match('/^(0[1-9]|1[0-2])\/[2-3][0-9]$/', $expiryDate)) {
             $errorMessage = 'La date d\'expiration est invalide. Format attendu : MM/AA (ex : 09/27).';
+        }
+        // Refus d'une carte expirée (valable jusqu'à la fin de son mois d'expiration)
+        elseif (!is_card_expiry_valid($expiryDate, $today)) {
+            $errorMessage = 'La carte est expirée.';
         }
         // Validation du CVV : uniquement des chiffres, longueur de 3 ou 4 caractères
         elseif (!ctype_digit($cardCvv) || strlen($cardCvv) < 3 || strlen($cardCvv) > 4) {
@@ -146,6 +155,9 @@ include 'public/includes/header.php';
             </p>
             <p class="payment-card__expiry">
               Expire le <?= htmlspecialchars($card['expiry'], ENT_QUOTES, 'UTF-8') ?>
+              <?php if (!is_card_expiry_valid($card['expiry'], $today)): ?>
+                <span class="badge badge-out-of-stock">Expirée</span>
+              <?php endif; ?>
             </p>
             <form method="POST" action="payments.php" class="mt-2"
                   onsubmit="return confirm('Supprimer cette carte ?')">
@@ -186,7 +198,13 @@ include 'public/includes/header.php';
         <div style="display: flex; gap: 0.5rem;">
           <div style="flex: 1;">
             <label for="expiry_date" style="font-size: 0.85rem; font-weight: 600; color: var(--texte);">Expiration</label>
-            <input type="text" name="expiry_date" id="expiry_date" placeholder="MM/AA" required style="width: 100%; padding: 0.5rem; border: 1px solid #e5e0db; border-radius: 0.25rem;">
+            <input type="text" name="expiry_date" id="expiry_date" placeholder="MM/AA" required
+                   maxlength="5" autocomplete="cc-exp"
+                   pattern="<?= htmlspecialchars($expiryPattern, ENT_QUOTES, 'UTF-8') ?>"
+                   title="MM/AA, carte non expirée"
+                   aria-describedby="expiry_date-help"
+                   style="width: 100%; padding: 0.5rem; border: 1px solid #e5e0db; border-radius: 0.25rem;">
+            <span id="expiry_date-help" style="display:block; font-size:0.78rem; color:#6c757d; margin-top:0.35rem;">MM/AA, carte non expirée</span>
           </div>
           <div style="flex: 1;">
             <label for="cvv" style="font-size: 0.85rem; font-weight: 600; color: var(--texte);">CVV</label>
